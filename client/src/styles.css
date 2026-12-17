@@ -1,0 +1,256 @@
+body {
+  font-family: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
+  color: #0f172a;
+  background-color: #f8fafc;
+}
+
+.ft-page-bg {
+  background-color: #f8fafc;
+}
+
+.ft-xs {
+  font-size: 0.75rem;
+}
+
+.btn-xs {
+  font-size: 0.7rem;
+  padding: 0.15rem 0.45rem;
+}
+
+.ft-page-title {
+  font-size: 2rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: #0f172a;
+}
+
+.ft-primary-btn {
+  background-color: #2452f0;
+  border-color: #2452f0;
+}
+
+.ft-primary-btn:hover,
+.ft-primary-btn:focus {
+  background-color: #1d44cc;
+  border-color: #1d44cc;
+}
+
+.ft-brand-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: linear-gradient(135deg, #2452f0, #1d4ed8);
+  color: #ffffff;
+  font-size: 1rem;
+}
+
+.ft-nav-tab {
+  font-size: 0.88rem;
+  font-weight: 500;
+  color: #475569;
+  border: none;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  padding: 0.55rem 0.85rem;
+}
+
+.ft-nav-tab:hover {
+  color: #2452f0;
+}
+
+.ft-nav-tab.active {
+  color: #2452f0;
+  font-weight: 600;
+  border-bottom-color: #2452f0;
+}
+
+.ft-avatar {
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  background-color: #e0e7ff;
+  color: #1e40af;
+  font-weight: 700;
+  font-size: 0.78rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ft-status-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  display: inline-block;
+}
+
+.ft-status-dot.demo {
+  background-color: #10b981;
+}
+
+.ft-status-dot.live {
+  background-color: #2452f0;
+}
+
+.ft-card {
+  border: 1px solid #e2e8f0;
+  border-radius: 16px;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+  background-color: #ffffff;
+}
+
+.ft-kpi-hero {
+  border: none;
+  border-radius: 16px;
+  background: linear-gradient(135deg, #2452f0 0%, #1d44cc 100%);
+  box-shadow: 0 10px 24px rgba(36, 82, 240, 0.22);
+}
+
+.ft-kpi-hero-icon {
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  background-color: rgba(255, 255, 255, 0.16);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ft-hero-return-pill {
+  background-color: rgba(255, 255, 255, 0.18);
+  color: #ffffff;
+  font-size: 0.74rem;
+  font-weight: 600;
+  padding: 0.22rem 0.55rem;
+  border-radius: 999px;
+}
+
+.ft-kpi-badge-icon {
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ft-kpi-badge-icon.gain {
+  background-color: #ecfdf5;
+  color: #10b981;
+}
+
+.ft-kpi-badge-icon.loss {
+  background-color: #fef2f2;
+  color: #ef4444;
+}
+
+.ft-kpi-badge-icon.purple {
+  background-color: #f5f3ff;
+  color: #7c3aed;
+}
+
+.ft-kpi-badge-icon.amber {
+  background-color: #fffbeb;
+  color: #d97706;
+}
+
+.ft-doughnut-center {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.ft-legend-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.ft-symbol-dot {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  font-weight: 700;
+  font-size: 0.85rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.ft-table thead th {
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  color: #64748b;
+  border-bottom: 1px solid #e2e8f0;
+  padding-top: 0.75rem;
+  padding-bottom: 0.75rem;
+}
+
+.ft-type-badge {
+  font-size: 0.72rem;
+  font-weight: 600;
+  padding: 0.25rem 0.6rem;
+  border-radius: 999px;
+  display: inline-block;
+}
+
+.ft-type-badge.crypto {
+  background-color: #fff7ed;
+  color: #c2410c;
+}
+
+.ft-type-badge.forex {
+  background-color: #ecfdf5;
+  color: #047857;
+}
+
+.ft-pl-pill {
+  font-size: 0.75rem;
+  font-weight: 700;
+  padding: 0.22rem 0.55rem;
+  border-radius: 999px;
+  display: inline-block;
+}
+
+.ft-pl-pill.gain {
+  background-color: #dcfce7;
+  color: #15803d;
+}
+
+.ft-pl-pill.loss {
+  background-color: #fee2e2;
+  color: #b91c1c;
+}
+
+.ft-section-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background-color: #eef2ff;
+  color: #2452f0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ft-news-thumb {
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.25rem;
+}
+
+.ft-modal-backdrop {
+  background-color: rgba(15, 23, 42, 0.55);
+  backdrop-filter: blur(2px);
+}
