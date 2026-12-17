@@ -1,21 +1,65 @@
-export function formatUsd(value, maxDecimals = 2) {
-  const num = Number(value || 0);
-  const absVal = Math.abs(num);
-  const decimals = absVal > 0 && absVal < 1 ? Math.max(maxDecimals, 4) : maxDecimals;
-  return new Intl.NumberFormat('en-US', {
-    style: 'currency',
-    currency: 'USD',
-    minimumFractionDigits: 2,
-    maximumFractionDigits: decimals,
-  }).format(num);
+import { ASSET_BADGE_STYLES, BASE_CURRENCIES } from '../data/assetCatalog.js';
+
+export function getCurrencyMeta(currencyCode = 'USD') {
+  return BASE_CURRENCIES.find((item) => item.code === currencyCode) || BASE_CURRENCIES[0];
 }
 
-export function formatSignedUsd(value) {
-  const num = Number(value || 0);
-  const formatted = formatUsd(Math.abs(num));
+export function getFxRate(marketData, baseCurrency = 'USD') {
+  if (!baseCurrency || baseCurrency === 'USD') {
+    return 1;
+  }
+  const directRate = marketData?.rates_from_usd?.[baseCurrency];
+  if (typeof directRate === 'number' && Number.isFinite(directRate) && directRate > 0) {
+    return directRate;
+  }
+  const unitUsd = marketData?.forex?.[baseCurrency]?.price_usd;
+  if (typeof unitUsd === 'number' && Number.isFinite(unitUsd) && unitUsd > 0) {
+    return 1 / unitUsd;
+  }
+  return 1;
+}
+
+export function convertFromUsd(amountUsd, fxRate = 1) {
+  const num = Number(amountUsd || 0);
+  const rate = Number(fxRate || 1);
+  return num * rate;
+}
+
+export function formatCurrency(amount, currencyCode = 'USD', maxDecimals = null) {
+  const meta = getCurrencyMeta(currencyCode);
+  const num = Number(amount || 0);
+  const absVal = Math.abs(num);
+  const baseMinDecimals = meta.decimals;
+  const resolvedMax =
+    maxDecimals !== null
+      ? Math.max(baseMinDecimals, maxDecimals)
+      : absVal > 0 && absVal < 1
+      ? Math.max(baseMinDecimals, 4)
+      : baseMinDecimals;
+
+  const formattedNumber = new Intl.NumberFormat('en-US', {
+    minimumFractionDigits: baseMinDecimals,
+    maximumFractionDigits: resolvedMax,
+  }).format(absVal);
+
+  const prefix = num < 0 ? '-' : '';
+  return `${prefix}${meta.symbol}${formattedNumber}`;
+}
+
+export function formatSignedCurrency(amount, currencyCode = 'USD') {
+  const num = Number(amount || 0);
+  const formatted = formatCurrency(Math.abs(num), currencyCode);
   if (num > 0) return `+${formatted}`;
   if (num < 0) return `-${formatted}`;
   return formatted;
+}
+
+export function formatUsd(value, maxDecimals = 2) {
+  return formatCurrency(value, 'USD', maxDecimals);
+}
+
+export function formatSignedUsd(value) {
+  return formatSignedCurrency(value, 'USD');
 }
 
 export function formatPercent(value, includeSign = true) {
@@ -56,14 +100,5 @@ export function getInitials(fullName) {
 
 export function getAssetBadgeStyle(symbol) {
   const key = String(symbol || '').toUpperCase();
-  const styles = {
-    BTC: { bg: '#fff4e5', color: '#d97706' },
-    ETH: { bg: '#eef2ff', color: '#4f46e5' },
-    SOL: { bg: '#f3e8ff', color: '#7e22ce' },
-    EUR: { bg: '#ecfdf5', color: '#059669' },
-    GBP: { bg: '#fdf2f8', color: '#be185d' },
-    USD: { bg: '#eff6ff', color: '#2563eb' },
-    TRY: { bg: '#f1f5f9', color: '#334155' },
-  };
-  return styles[key] || { bg: '#eef2ff', color: '#1d4ed8' };
+  return ASSET_BADGE_STYLES[key] || { bg: '#eef2ff', color: '#1d4ed8' };
 }

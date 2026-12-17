@@ -9,6 +9,8 @@ export default function OverviewTab({
   summary,
   marketData,
   newsData,
+  baseCurrency,
+  fxRate,
   searchQuery,
   onSearchChange,
   typeFilter,
@@ -21,12 +23,14 @@ export default function OverviewTab({
 }) {
   return (
     <>
-      <KpiCards summary={summary} isDemo={isDemo} />
+      <KpiCards summary={summary} baseCurrency={baseCurrency} fxRate={fxRate} isDemo={isDemo} />
 
-      <PortfolioCharts assets={assets} />
+      <PortfolioCharts assets={assets} baseCurrency={baseCurrency} fxRate={fxRate} />
 
       <AssetTable
         assets={assets}
+        baseCurrency={baseCurrency}
+        fxRate={fxRate}
         searchQuery={searchQuery}
         onSearchChange={onSearchChange}
         typeFilter={typeFilter}
@@ -41,6 +45,8 @@ export default function OverviewTab({
         <div className="col-12 col-lg-5">
           <MarketWatchlist
             marketData={marketData}
+            baseCurrency={baseCurrency}
+            fxRate={fxRate}
             compact
             onViewMarkets={() => onTabChange('markets')}
           />

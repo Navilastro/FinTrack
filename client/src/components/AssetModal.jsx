@@ -1,21 +1,34 @@
 import { useEffect, useState } from 'react';
+import {
+  CRYPTO_OPTIONS,
+  FOREX_OPTIONS,
+  QUANTITY_QUICK_FILLS,
+  findKnownAssetName,
+} from '../data/assetCatalog.js';
+import { convertFromUsd, formatCurrency } from '../utils/formatters.js';
 
-const QUICK_PICKS = {
-  crypto: [
-    { symbol: 'BTC', name: 'Bitcoin' },
-    { symbol: 'ETH', name: 'Ethereum' },
-    { symbol: 'SOL', name: 'Solana' },
-    { symbol: 'BNB', name: 'BNB' },
-  ],
-  forex: [
-    { symbol: 'EUR', name: 'Euro' },
-    { symbol: 'GBP', name: 'British Pound' },
-    { symbol: 'USD', name: 'US Dollar' },
-    { symbol: 'TRY', name: 'Turkish Lira' },
-  ],
-};
+function blockNonPositiveNumberKeys(event) {
+  if (['-', '+', 'e', 'E'].includes(event.key)) {
+    event.preventDefault();
+  }
+}
 
-export default function AssetModal({ show, editingAsset, onClose, onSave }) {
+function formatPricePreset(value) {
+  const num = Number(value);
+  if (!Number.isFinite(num) || num <= 0) return '';
+  const decimals = num >= 1 ? 2 : 4;
+  return String(Number(num.toFixed(decimals)));
+}
+
+export default function AssetModal({
+  show,
+  editingAsset,
+  marketData,
+  baseCurrency = 'USD',
+  fxRate = 1,
+  onClose,
+  onSave,
+}) {
   const [assetType, setAssetType] = useState('crypto');
   const [symbol, setSymbol] = useState('');
   const [assetName, setAssetName] = useState('');
@@ -44,9 +57,44 @@ export default function AssetModal({ show, editingAsset, onClose, onSave }) {
 
   if (!show) return null;
 
+  const catalogOptions = assetType === 'forex' ? FOREX_OPTIONS : CRYPTO_OPTIONS;
+  const normalizedSymbol = symbol.trim().toUpperCase();
+  const marketBucket = assetType === 'forex' ? marketData?.forex : marketData?.crypto;
+  const rawLivePriceUsd = marketBucket?.[normalizedSymbol]?.price_usd;
+  const livePriceUsd =
+    typeof rawLivePriceUsd === 'number' && Number.isFinite(rawLivePriceUsd) && rawLivePriceUsd > 0
+      ? rawLivePriceUsd
+      : 0;
+
+  const quantityStep = assetType === 'crypto' ? '0.1' : '1';
+  const priceStep = assetType === 'forex' || (livePriceUsd > 0 && livePriceUsd < 10) ? '0.01' : '1';
+  const quantityPresets = QUANTITY_QUICK_FILLS[assetType] || QUANTITY_QUICK_FILLS.crypto;
+  const pricePresets =
+    livePriceUsd > 0
+      ? [
+          { label: '-5%', value: formatPricePreset(livePriceUsd * 0.95) },
+          { label: 'Live', value: formatPricePreset(livePriceUsd) },
+          { label: '+5%', value: formatPricePreset(livePriceUsd * 1.05) },
+        ]
+      : [
+          { label: '$1', value: '1' },
+          { label: '$10', value: '10' },
+          { label: '$100', value: '100' },
+          { label: '$1000', value: '1000' },
+        ];
+
   function handleQuickPick(item) {
     setSymbol(item.symbol);
     setAssetName(item.name);
+  }
+
+  function handleSymbolChange(nextRaw) {
+    const nextSym = nextRaw.toUpperCase();
+    setSymbol(nextSym);
+    const knownName = findKnownAssetName(assetType, nextSym);
+    if (knownName && !editingAsset) {
+      setAssetName(knownName);
+    }
   }
 
   async function handleSubmit(event) {
@@ -73,8 +121,8 @@ export default function AssetModal({ show, editingAsset, onClose, onSave }) {
     try {
       await onSave({
         asset_type: assetType,
-        symbol: symbol.trim().toUpperCase(),
-        asset_name: assetName.trim() || symbol.trim().toUpperCase(),
+        symbol: normalizedSymbol,
+        asset_name: assetName.trim() || normalizedSymbol,
         quantity: parsedQuantity,
         avg_buy_price: parsedBuyPrice,
       });
@@ -85,6 +133,10 @@ export default function AssetModal({ show, editingAsset, onClose, onSave }) {
       setSubmitting(false);
     }
   }
+
+  const parsedBuyPreview = Number(avgBuyPrice);
+  const showBasePreview =
+    baseCurrency !== 'USD' && Number.isFinite(parsedBuyPreview) && parsedBuyPreview > 0;
 
   return (
     <div className="modal d-block ft-modal-backdrop" tabIndex="-1" role="dialog" aria-modal="true">
@@ -97,7 +149,7 @@ export default function AssetModal({ show, editingAsset, onClose, onSave }) {
             <button type="button" className="btn-close" aria-label="Close" onClick={onClose}></button>
           </div>
 
-          <form onSubmit={handleSubmit}>
+          <form onSubmit={handleSubmit} noValidate>
             <div className="modal-body px-4 pt-3">
               {error && (
                 <div className="alert alert-danger py-2 px-3 small mb-3" role="alert">
@@ -117,7 +169,8 @@ export default function AssetModal({ show, editingAsset, onClose, onSave }) {
                     const nextType = e.target.value;
                     setAssetType(nextType);
                     if (!editingAsset) {
-                      const first = QUICK_PICKS[nextType][0];
+                      const nextList = nextType === 'forex' ? FOREX_OPTIONS : CRYPTO_OPTIONS;
+                      const first = nextList[0];
                       setSymbol(first.symbol);
                       setAssetName(first.name);
                     }
@@ -129,32 +182,30 @@ export default function AssetModal({ show, editingAsset, onClose, onSave }) {
               </div>
 
               <div className="mb-3">
-                <div className="d-flex justify-content-between align-items-center mb-1">
-                  <label className="form-label small fw-semibold mb-0" htmlFor="asset-symbol">
-                    Asset Symbol
-                  </label>
-                  <div className="d-flex gap-1 flex-wrap">
-                    {QUICK_PICKS[assetType].map((item) => (
-                      <button
-                        key={item.symbol}
-                        type="button"
-                        className={`btn btn-xs ${
-                          symbol.toUpperCase() === item.symbol ? 'btn-primary ft-primary-btn' : 'btn-light border'
-                        }`}
-                        onClick={() => handleQuickPick(item)}
-                      >
-                        {item.symbol}
-                      </button>
-                    ))}
-                  </div>
+                <label className="form-label small fw-semibold mb-1" htmlFor="asset-symbol">
+                  Asset Symbol
+                </label>
+                <div className="d-flex gap-1 flex-wrap mb-2">
+                  {catalogOptions.map((item) => (
+                    <button
+                      key={item.symbol}
+                      type="button"
+                      className={`btn btn-xs ${
+                        normalizedSymbol === item.symbol ? 'btn-primary ft-primary-btn' : 'btn-light border'
+                      }`}
+                      onClick={() => handleQuickPick(item)}
+                    >
+                      {item.symbol}
+                    </button>
+                  ))}
                 </div>
                 <input
                   id="asset-symbol"
                   type="text"
                   className="form-control text-uppercase"
-                  placeholder="e.g., BTC, ETH, EUR"
+                  placeholder="e.g., BTC, ETH, XRP, EUR, CHF"
                   value={symbol}
-                  onChange={(e) => setSymbol(e.target.value.toUpperCase())}
+                  onChange={(e) => handleSymbolChange(e.target.value)}
                   required
                 />
               </div>
@@ -182,15 +233,31 @@ export default function AssetModal({ show, editingAsset, onClose, onSave }) {
                   <input
                     id="asset-quantity"
                     type="number"
-                    step="any"
-                    min="0.00000001"
+                    step={quantityStep}
+                    min={quantityStep}
                     className="form-control"
-                    placeholder="0.50"
+                    placeholder={assetType === 'crypto' ? '0.5' : '100'}
                     value={quantity}
+                    onKeyDown={blockNonPositiveNumberKeys}
                     onChange={(e) => setQuantity(e.target.value)}
                     required
                   />
+                  <div className="d-flex gap-1 flex-wrap mt-2">
+                    {quantityPresets.map((preset) => (
+                      <button
+                        key={preset}
+                        type="button"
+                        className={`btn btn-xs ${
+                          quantity === preset ? 'btn-primary ft-primary-btn' : 'btn-light border'
+                        }`}
+                        onClick={() => setQuantity(preset)}
+                      >
+                        {preset}
+                      </button>
+                    ))}
+                  </div>
                 </div>
+
                 <div className="col-sm-6">
                   <label className="form-label small fw-semibold" htmlFor="asset-buy-price">
                     Avg. Buy Price (USD)
@@ -198,14 +265,34 @@ export default function AssetModal({ show, editingAsset, onClose, onSave }) {
                   <input
                     id="asset-buy-price"
                     type="number"
-                    step="any"
-                    min="0.000001"
+                    step={priceStep}
+                    min={priceStep}
                     className="form-control"
-                    placeholder="3100.00"
+                    placeholder={livePriceUsd > 0 ? formatPricePreset(livePriceUsd) : '100.00'}
                     value={avgBuyPrice}
+                    onKeyDown={blockNonPositiveNumberKeys}
                     onChange={(e) => setAvgBuyPrice(e.target.value)}
                     required
                   />
+                  <div className="d-flex gap-1 flex-wrap mt-2">
+                    {pricePresets.map((preset) => (
+                      <button
+                        key={preset.label}
+                        type="button"
+                        className={`btn btn-xs ${
+                          avgBuyPrice === preset.value ? 'btn-primary ft-primary-btn' : 'btn-light border'
+                        }`}
+                        onClick={() => setAvgBuyPrice(preset.value)}
+                      >
+                        {preset.label}
+                      </button>
+                    ))}
+                  </div>
+                  {showBasePreview && (
+                    <div className="ft-xs text-muted mt-1">
+                      &approx; {formatCurrency(convertFromUsd(parsedBuyPreview, fxRate), baseCurrency, 4)} in {baseCurrency}
+                    </div>
+                  )}
                 </div>
               </div>
             </div>

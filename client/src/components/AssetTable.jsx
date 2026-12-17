@@ -1,13 +1,16 @@
 import {
+  convertFromUsd,
+  formatCurrency,
   formatPercent,
   formatQuantity,
-  formatSignedUsd,
-  formatUsd,
+  formatSignedCurrency,
   getAssetBadgeStyle,
 } from '../utils/formatters.js';
 
 export default function AssetTable({
   assets,
+  baseCurrency = 'USD',
+  fxRate = 1,
   searchQuery,
   onSearchChange,
   typeFilter,
@@ -37,7 +40,7 @@ export default function AssetTable({
             <h5 className="fw-bold mb-0">My portfolio assets</h5>
             <span className="badge rounded-pill bg-light text-secondary border">{allAssets.length}</span>
           </div>
-          <p className="text-muted small mb-0">Crypto and forex holdings</p>
+          <p className="text-muted small mb-0">Crypto and forex holdings ({baseCurrency})</p>
         </div>
 
         <div className="d-flex flex-wrap align-items-center gap-2">
@@ -97,6 +100,11 @@ export default function AssetTable({
               filteredAssets.map((asset) => {
                 const badgeStyle = getAssetBadgeStyle(asset.symbol);
                 const isGain = Number(asset.profit_loss) >= 0;
+                const convertedAvgBuy = convertFromUsd(asset.avg_buy_price, fxRate);
+                const convertedLivePrice = convertFromUsd(asset.live_price, fxRate);
+                const convertedCurrentVal = convertFromUsd(asset.current_value, fxRate);
+                const convertedProfitLoss = convertFromUsd(asset.profit_loss, fxRate);
+
                 return (
                   <tr key={asset.id}>
                     <td>
@@ -119,15 +127,15 @@ export default function AssetTable({
                       </span>
                     </td>
                     <td className="text-end fw-medium">{formatQuantity(asset.quantity)}</td>
-                    <td className="text-end">{formatUsd(asset.avg_buy_price, 4)}</td>
-                    <td className="text-end">{formatUsd(asset.live_price, 4)}</td>
-                    <td className="text-end fw-bold text-dark">{formatUsd(asset.current_value)}</td>
+                    <td className="text-end">{formatCurrency(convertedAvgBuy, baseCurrency, 4)}</td>
+                    <td className="text-end">{formatCurrency(convertedLivePrice, baseCurrency, 4)}</td>
+                    <td className="text-end fw-bold text-dark">{formatCurrency(convertedCurrentVal, baseCurrency)}</td>
                     <td className="text-end">
                       <span className={`ft-pl-pill ${isGain ? 'gain' : 'loss'}`}>
                         <i className={`bi ${isGain ? 'bi-arrow-up-right' : 'bi-arrow-down-right'} me-1`}></i>
                         {formatPercent(asset.profit_loss_percent)}
                       </span>
-                      <div className="ft-xs text-muted mt-1">{formatSignedUsd(asset.profit_loss)}</div>
+                      <div className="ft-xs text-muted mt-1">{formatSignedCurrency(convertedProfitLoss, baseCurrency)}</div>
                     </td>
                     <td className="text-end">
                       <button
@@ -162,7 +170,7 @@ export default function AssetTable({
         <span>
           {isDemo
             ? 'Demo portfolio values; sign in to save your own holdings'
-            : ''}
+            : 'Prices from CoinGecko & Frankfurter APIs'}
         </span>
       </div>
     </div>

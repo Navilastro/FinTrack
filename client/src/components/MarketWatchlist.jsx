@@ -1,5 +1,9 @@
 import { useState } from 'react';
-import { formatPercent, getAssetBadgeStyle } from '../utils/formatters.js';
+import {
+  formatCurrency,
+  formatPercent,
+  getAssetBadgeStyle,
+} from '../utils/formatters.js';
 
 function TrendSparkline({ change }) {
   if (change === null || change === undefined) {
@@ -18,27 +22,53 @@ function TrendSparkline({ change }) {
   );
 }
 
-function formatWatchlistPrice(item) {
-  const num = Number(item.price || 0);
-  if (item.currency === 'TRY') {
-    return `${num.toFixed(2)} \u20BA`;
+function buildDisplayWatchlist(marketData, baseCurrency, fxRate) {
+  if (!baseCurrency || baseCurrency === 'USD') {
+    return Array.isArray(marketData?.watchlist) ? marketData.watchlist : [];
   }
-  const decimals = num < 10 ? 2 : 2;
-  return new Intl.NumberFormat('en-US', {
-    style: 'currency',
-    currency: 'USD',
-    minimumFractionDigits: decimals,
-    maximumFractionDigits: decimals,
-  }).format(num);
+
+  const cryptoItems = Object.values(marketData?.crypto || {}).map((item) => ({
+    pair: `${item.symbol} / ${baseCurrency}`,
+    symbol: item.symbol,
+    name: item.name,
+    category: 'crypto',
+    price: Number(item.price_usd || 0) * fxRate,
+    currency: baseCurrency,
+    change_24h: item.change_24h,
+    provider: 'CoinGecko API',
+  }));
+
+  const forexItems = Object.values(marketData?.forex || {})
+    .filter((item) => item.symbol !== baseCurrency)
+    .map((item) => ({
+      pair: `${item.symbol} / ${baseCurrency}`,
+      symbol: item.symbol,
+      name: item.name,
+      category: 'forex',
+      price: Number(item.price_usd || 0) * fxRate,
+      currency: baseCurrency,
+      change_24h: item.change_24h ?? null,
+      provider: 'Frankfurter API',
+    }));
+
+  return [...cryptoItems, ...forexItems];
 }
 
-export default function MarketWatchlist({ marketData, compact = false, onViewMarkets }) {
+export default function MarketWatchlist({
+  marketData,
+  baseCurrency = 'USD',
+  fxRate = 1,
+  compact = false,
+  onViewMarkets,
+}) {
   const [categoryFilter, setCategoryFilter] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
 
-  const watchlist = Array.isArray(marketData?.watchlist) ? marketData.watchlist : [];
+  const watchlist = buildDisplayWatchlist(marketData, baseCurrency, fxRate);
   const items = compact
-    ? watchlist.filter((item) => ['BTC / USD', 'ETH / USD', 'EUR / USD', 'EUR / TRY'].includes(item.pair))
+    ? baseCurrency === 'USD'
+      ? watchlist.filter((item) => ['BTC / USD', 'ETH / USD', 'EUR / USD', 'EUR / TRY'].includes(item.pair))
+      : watchlist.filter((item) => ['BTC', 'ETH', 'USD', 'EUR', 'TRY'].includes(item.symbol)).slice(0, 4)
     : watchlist.filter((item) => {
         const matchesCat = categoryFilter === 'all' || item.category === categoryFilter;
         const q = searchQuery.trim().toLowerCase();
@@ -56,7 +86,7 @@ export default function MarketWatchlist({ marketData, compact = false, onViewMar
           </span>
           <div>
             <h6 className="fw-bold mb-0">Market watchlist</h6>
-            <p className="text-muted ft-xs mb-0">CoinGecko &amp; Frankfurter rates</p>
+            <p className="text-muted ft-xs mb-0">CoinGecko &amp; Frankfurter rates ({baseCurrency})</p>
           </div>
         </div>
 
@@ -133,7 +163,9 @@ export default function MarketWatchlist({ marketData, compact = false, onViewMar
                 </div>
 
                 <div className="text-end">
-                  <div className="fw-bold text-dark small">{formatWatchlistPrice(item)}</div>
+                  <div className="fw-bold text-dark small">
+                    {formatCurrency(item.price, item.currency)}
+                  </div>
                   {item.change_24h === null ? (
                     <div className="ft-xs text-muted">Reference rate</div>
                   ) : (

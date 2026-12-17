@@ -9,22 +9,33 @@ import {
   Legend,
 } from 'chart.js';
 import { Doughnut, Bar } from 'react-chartjs-2';
-import { formatPercent, formatUsd } from '../utils/formatters.js';
+import {
+  convertFromUsd,
+  formatCurrency,
+  formatPercent,
+  getCurrencyMeta,
+} from '../utils/formatters.js';
 
 ChartJS.register(ArcElement, CategoryScale, LinearScale, BarElement, Tooltip, Legend);
 
 const PALETTE = ['#1e40af', '#60a5fa', '#2da48f', '#f59e0b', '#8b5cf6', '#ec4899'];
 
-export default function PortfolioCharts({ assets }) {
+export default function PortfolioCharts({ assets, baseCurrency = 'USD', fxRate = 1 }) {
   const [barMode, setBarMode] = useState('value');
   const list = Array.isArray(assets) ? assets : [];
-  const totalValue = list.reduce((sum, item) => sum + Number(item.current_value || 0), 0);
+  const currencyMeta = getCurrencyMeta(baseCurrency);
+  const totalValue = list.reduce(
+    (sum, item) => sum + convertFromUsd(item.current_value || 0, fxRate),
+    0
+  );
 
   const doughnutData = {
     labels: list.map((item) => item.asset_name),
     datasets: [
       {
-        data: list.map((item) => Number(item.current_value || 0)),
+        data: list.map((item) =>
+          Number(convertFromUsd(item.current_value || 0, fxRate).toFixed(2))
+        ),
         backgroundColor: list.map((_, idx) => PALETTE[idx % PALETTE.length]),
         borderWidth: 2,
         borderColor: '#ffffff',
@@ -41,7 +52,7 @@ export default function PortfolioCharts({ assets }) {
       legend: { display: false },
       tooltip: {
         callbacks: {
-          label: (ctx) => `${ctx.label}: ${formatUsd(ctx.parsed)}`,
+          label: (ctx) => `${ctx.label}: ${formatCurrency(ctx.parsed, baseCurrency)}`,
         },
       },
     },
@@ -54,14 +65,18 @@ export default function PortfolioCharts({ assets }) {
           datasets: [
             {
               label: 'Initial investment',
-              data: list.map((item) => Number(item.initial_cost || 0)),
+              data: list.map((item) =>
+                Number(convertFromUsd(item.initial_cost || 0, fxRate).toFixed(2))
+              ),
               backgroundColor: '#dbe3f8',
               borderRadius: 6,
               barPercentage: 0.65,
             },
             {
               label: 'Current value',
-              data: list.map((item) => Number(item.current_value || 0)),
+              data: list.map((item) =>
+                Number(convertFromUsd(item.current_value || 0, fxRate).toFixed(2))
+              ),
               backgroundColor: '#2452f0',
               borderRadius: 6,
               barPercentage: 0.65,
@@ -97,7 +112,7 @@ export default function PortfolioCharts({ assets }) {
         callbacks: {
           label: (ctx) =>
             barMode === 'value'
-              ? `${ctx.dataset.label}: ${formatUsd(ctx.parsed.y)}`
+              ? `${ctx.dataset.label}: ${formatCurrency(ctx.parsed.y, baseCurrency)}`
               : `${ctx.dataset.label}: ${formatPercent(ctx.parsed.y)}`,
         },
       },
@@ -107,7 +122,8 @@ export default function PortfolioCharts({ assets }) {
       y: {
         grid: { color: '#f1f5f9' },
         ticks: {
-          callback: (val) => (barMode === 'value' ? `$${val}` : `${val}%`),
+          callback: (val) =>
+            barMode === 'value' ? `${currencyMeta.symbol}${val}` : `${val}%`,
         },
       },
     },
@@ -120,7 +136,7 @@ export default function PortfolioCharts({ assets }) {
           <div className="d-flex justify-content-between align-items-start mb-3">
             <div>
               <h6 className="fw-bold mb-1">Asset allocation</h6>
-              <p className="text-muted small mb-0">Distribution by current value (USD)</p>
+              <p className="text-muted small mb-0">Distribution by current value ({baseCurrency})</p>
             </div>
             <span className="text-muted">
               <i className="bi bi-pie-chart"></i>
@@ -146,7 +162,8 @@ export default function PortfolioCharts({ assets }) {
               <div className="col-sm-6">
                 <div className="d-flex flex-column gap-3">
                   {list.slice(0, 5).map((item, idx) => {
-                    const share = totalValue > 0 ? (Number(item.current_value) / totalValue) * 100 : 0;
+                    const convertedVal = convertFromUsd(item.current_value || 0, fxRate);
+                    const share = totalValue > 0 ? (convertedVal / totalValue) * 100 : 0;
                     return (
                       <div key={item.id || item.symbol} className="d-flex justify-content-between align-items-center">
                         <div className="d-flex align-items-center gap-2">
@@ -156,7 +173,7 @@ export default function PortfolioCharts({ assets }) {
                           ></span>
                           <div className="lh-sm">
                             <div className="fw-semibold small text-dark">{item.asset_name}</div>
-                            <div className="ft-xs text-muted">{formatUsd(item.current_value)}</div>
+                            <div className="ft-xs text-muted">{formatCurrency(convertedVal, baseCurrency)}</div>
                           </div>
                         </div>
                         <span className="small fw-semibold text-dark">{share.toFixed(1)}%</span>
@@ -175,7 +192,7 @@ export default function PortfolioCharts({ assets }) {
           <div className="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
             <div>
               <h6 className="fw-bold mb-1">Investment performance</h6>
-              <p className="text-muted small mb-0">Initial cost vs. current value (USD)</p>
+              <p className="text-muted small mb-0">Initial cost vs. current value ({baseCurrency})</p>
             </div>
             <div className="btn-group btn-group-sm" role="group" aria-label="Chart display mode">
               <button

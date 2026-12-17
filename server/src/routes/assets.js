@@ -188,6 +188,7 @@ router.get('/', async (req, res) => {
       source: marketData.source,
       stale: marketData.stale,
       updated_at: marketData.updated_at,
+      rates_from_usd: marketData.rates_from_usd,
     },
   });
 });

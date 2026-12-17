@@ -1,27 +1,34 @@
-import { formatPercent, formatUsd, formatSignedUsd, getAssetBadgeStyle } from '../utils/formatters.js';
+import {
+  convertFromUsd,
+  formatCurrency,
+  formatPercent,
+  formatSignedCurrency,
+  getAssetBadgeStyle,
+} from '../utils/formatters.js';
 
-export default function KpiCards({ summary, isDemo }) {
-  const totalValue = summary?.total_portfolio_value ?? 0;
-  const totalCost = summary?.total_initial_cost ?? 0;
-  const netProfitLoss = summary?.net_profit_loss ?? 0;
+export default function KpiCards({ summary, baseCurrency = 'USD', fxRate = 1, isDemo }) {
+  const totalValue = convertFromUsd(summary?.total_portfolio_value ?? 0, fxRate);
+  const totalCost = convertFromUsd(summary?.total_initial_cost ?? 0, fxRate);
+  const netProfitLoss = convertFromUsd(summary?.net_profit_loss ?? 0, fxRate);
   const netProfitLossPercent = summary?.net_profit_loss_percent ?? 0;
   const bestPerformer = summary?.best_performer || null;
   const usdTryRate = summary?.usd_try_rate ?? 34.85;
 
   const isPositiveNet = netProfitLoss >= 0;
   const bestStyle = getAssetBadgeStyle(bestPerformer?.symbol);
+  const showTryRate = baseCurrency === 'USD' || baseCurrency === 'TRY';
 
   return (
     <div className="row g-3 mb-4">
       <div className="col-12 col-sm-6 col-xl-3">
         <div className="card ft-kpi-hero h-100 p-4 text-white">
           <div className="d-flex justify-content-between align-items-start mb-3">
-            <span className="small opacity-75">Total portfolio value</span>
+            <span className="small opacity-75">Total portfolio value ({baseCurrency})</span>
             <span className="ft-kpi-hero-icon">
               <i className="bi bi-wallet2"></i>
             </span>
           </div>
-          <div className="fs-2 fw-bold mb-3">{formatUsd(totalValue)}</div>
+          <div className="fs-2 fw-bold mb-3">{formatCurrency(totalValue, baseCurrency)}</div>
           <div className="d-flex align-items-center gap-2 mt-auto">
             <span className="ft-hero-return-pill">
               <i className={`bi ${isPositiveNet ? 'bi-arrow-up-right' : 'bi-arrow-down-right'} me-1`}></i>
@@ -41,10 +48,10 @@ export default function KpiCards({ summary, isDemo }) {
             </span>
           </div>
           <div className={`fs-2 fw-bold mb-3 ${isPositiveNet ? 'text-success' : 'text-danger'}`}>
-            {formatSignedUsd(netProfitLoss)}
+            {formatSignedCurrency(netProfitLoss, baseCurrency)}
           </div>
           <div className="text-muted small mt-auto">
-            Initial investment <strong className="text-dark ms-1">{formatUsd(totalCost)}</strong>
+            Initial investment <strong className="text-dark ms-1">{formatCurrency(totalCost, baseCurrency)}</strong>
           </div>
         </div>
       </div>
@@ -85,12 +92,16 @@ export default function KpiCards({ summary, isDemo }) {
       <div className="col-12 col-sm-6 col-xl-3">
         <div className="card ft-card h-100 p-4">
           <div className="d-flex justify-content-between align-items-start mb-3">
-            <span className="text-muted small">USD / TRY exchange rate</span>
+            <span className="text-muted small">
+              {showTryRate ? 'USD / TRY exchange rate' : `USD / ${baseCurrency} exchange rate`}
+            </span>
             <span className="ft-kpi-badge-icon amber">
               <i className="bi bi-globe"></i>
             </span>
           </div>
-          <div className="fs-2 fw-bold text-dark mb-3">{Number(usdTryRate).toFixed(2)} &#8378;</div>
+          <div className="fs-2 fw-bold text-dark mb-3">
+            {showTryRate ? `${Number(usdTryRate).toFixed(2)} \u20BA` : formatCurrency(fxRate, baseCurrency, 4)}
+          </div>
           <div className="d-flex align-items-center gap-2 mt-auto">
             <span className="badge bg-light text-secondary border">FOREX</span>
             <span className="text-muted small">{isDemo ? 'Reference daily rate' : 'Frankfurter live rate'}</span>

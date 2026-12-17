@@ -1,51 +1,13 @@
 import config from '../config/env.js';
-
-const CRYPTO_CATALOG = {
-  BTC: { id: 'bitcoin', name: 'Bitcoin' },
-  ETH: { id: 'ethereum', name: 'Ethereum' },
-  SOL: { id: 'solana', name: 'Solana' },
-  BNB: { id: 'binancecoin', name: 'BNB' },
-  XRP: { id: 'ripple', name: 'XRP' },
-  ADA: { id: 'cardano', name: 'Cardano' },
-  AVAX: { id: 'avalanche-2', name: 'Avalanche' },
-  DOGE: { id: 'dogecoin', name: 'Dogecoin' },
-};
-
-const FOREX_CATALOG = {
-  EUR: 'Euro',
-  GBP: 'British Pound',
-  TRY: 'Turkish Lira',
-  USD: 'US Dollar',
-  CHF: 'Swiss Franc',
-  JPY: 'Japanese Yen',
-  CAD: 'Canadian Dollar',
-};
-
-const FALLBACK_CRYPTO = {
-  BTC: { symbol: 'BTC', name: 'Bitcoin', price_usd: 89300, change_24h: 2.45 },
-  ETH: { symbol: 'ETH', name: 'Ethereum', price_usd: 3100, change_24h: -0.8 },
-  SOL: { symbol: 'SOL', name: 'Solana', price_usd: 236.4, change_24h: 3.12 },
-  BNB: { symbol: 'BNB', name: 'BNB', price_usd: 642.5, change_24h: 1.15 },
-  XRP: { symbol: 'XRP', name: 'XRP', price_usd: 2.38, change_24h: 4.1 },
-  ADA: { symbol: 'ADA', name: 'Cardano', price_usd: 0.98, change_24h: -0.45 },
-  AVAX: { symbol: 'AVAX', name: 'Avalanche', price_usd: 42.1, change_24h: 1.9 },
-  DOGE: { symbol: 'DOGE', name: 'Dogecoin', price_usd: 0.39, change_24h: 2.05 },
-};
-
-const FALLBACK_FOREX = {
-  USD: { symbol: 'USD', name: 'US Dollar', price_usd: 1, change_24h: 0 },
-  EUR: { symbol: 'EUR', name: 'Euro', price_usd: 1.05, change_24h: 0.15 },
-  GBP: { symbol: 'GBP', name: 'British Pound', price_usd: 1.26, change_24h: -0.12 },
-  TRY: { symbol: 'TRY', name: 'Turkish Lira', price_usd: 0.028694, change_24h: 0 },
-  CHF: { symbol: 'CHF', name: 'Swiss Franc', price_usd: 1.13, change_24h: 0.08 },
-  JPY: { symbol: 'JPY', name: 'Japanese Yen', price_usd: 0.0065, change_24h: -0.2 },
-  CAD: { symbol: 'CAD', name: 'Canadian Dollar', price_usd: 0.71, change_24h: 0.05 },
-};
-
-const FALLBACK_RATES = {
-  usd_try: 34.85,
-  eur_try: 36.59,
-};
+import {
+  CRYPTO_ASSETS,
+  FALLBACK_CRYPTO,
+  FALLBACK_FOREX,
+  FALLBACK_RATES,
+  FALLBACK_RATES_FROM_USD,
+  FOREX_ASSETS,
+  SUPPORTED_ASSETS_LIST,
+} from '../config/assetCatalog.js';
 
 let marketCache = {
   data: null,
@@ -53,31 +15,25 @@ let marketCache = {
 };
 
 function buildWatchlist(crypto, forex, rates) {
-  return [
-    {
-      pair: 'BTC / USD',
-      symbol: 'BTC',
-      name: 'Bitcoin',
+  const cryptoItems = Object.entries(CRYPTO_ASSETS).map(([symbol, meta]) => {
+    const entry = crypto[symbol] || FALLBACK_CRYPTO[symbol];
+    return {
+      pair: `${symbol} / USD`,
+      symbol,
+      name: meta.name,
       category: 'crypto',
-      price: crypto.BTC.price_usd,
+      price: entry.price_usd,
       currency: 'USD',
-      change_24h: crypto.BTC.change_24h,
+      change_24h: entry.change_24h,
       provider: 'CoinGecko API',
-    },
-    {
-      pair: 'ETH / USD',
-      symbol: 'ETH',
-      name: 'Ethereum',
-      category: 'crypto',
-      price: crypto.ETH.price_usd,
-      currency: 'USD',
-      change_24h: crypto.ETH.change_24h,
-      provider: 'CoinGecko API',
-    },
+    };
+  });
+
+  const forexItems = [
     {
       pair: 'EUR / USD',
       symbol: 'EUR',
-      name: 'Euro',
+      name: FOREX_ASSETS.EUR,
       category: 'forex',
       price: forex.EUR.price_usd,
       currency: 'USD',
@@ -85,19 +41,9 @@ function buildWatchlist(crypto, forex, rates) {
       provider: 'Frankfurter API',
     },
     {
-      pair: 'SOL / USD',
-      symbol: 'SOL',
-      name: 'Solana',
-      category: 'crypto',
-      price: crypto.SOL.price_usd,
-      currency: 'USD',
-      change_24h: crypto.SOL.change_24h,
-      provider: 'CoinGecko API',
-    },
-    {
       pair: 'GBP / USD',
       symbol: 'GBP',
-      name: 'British Pound',
+      name: FOREX_ASSETS.GBP,
       category: 'forex',
       price: forex.GBP.price_usd,
       currency: 'USD',
@@ -105,13 +51,23 @@ function buildWatchlist(crypto, forex, rates) {
       provider: 'Frankfurter API',
     },
     {
-      pair: 'USD / USD',
-      symbol: 'USD',
-      name: 'US Dollar',
+      pair: 'CHF / USD',
+      symbol: 'CHF',
+      name: FOREX_ASSETS.CHF,
       category: 'forex',
-      price: 1,
+      price: forex.CHF.price_usd,
       currency: 'USD',
-      change_24h: 0,
+      change_24h: forex.CHF.change_24h,
+      provider: 'Frankfurter API',
+    },
+    {
+      pair: 'JPY / USD',
+      symbol: 'JPY',
+      name: FOREX_ASSETS.JPY,
+      category: 'forex',
+      price: forex.JPY.price_usd,
+      currency: 'USD',
+      change_24h: forex.JPY.change_24h,
       provider: 'Frankfurter API',
     },
     {
@@ -134,11 +90,23 @@ function buildWatchlist(crypto, forex, rates) {
       change_24h: null,
       provider: 'Frankfurter API',
     },
+    {
+      pair: 'USD / USD',
+      symbol: 'USD',
+      name: FOREX_ASSETS.USD,
+      category: 'forex',
+      price: 1,
+      currency: 'USD',
+      change_24h: 0,
+      provider: 'Frankfurter API',
+    },
   ];
+
+  return [...cryptoItems, ...forexItems];
 }
 
 async function fetchCoinGeckoPrices() {
-  const ids = Object.values(CRYPTO_CATALOG)
+  const ids = Object.values(CRYPTO_ASSETS)
     .map((item) => item.id)
     .join(',');
   const url = `${config.coingeckoApiUrl}?ids=${encodeURIComponent(ids)}&vs_currencies=usd&include_24hr_change=true`;
@@ -154,7 +122,7 @@ async function fetchCoinGeckoPrices() {
   }
   const raw = await response.json();
   const mapped = {};
-  for (const [symbol, meta] of Object.entries(CRYPTO_CATALOG)) {
+  for (const [symbol, meta] of Object.entries(CRYPTO_ASSETS)) {
     const entry = raw?.[meta.id];
     if (entry && typeof entry.usd === 'number' && Number.isFinite(entry.usd) && entry.usd > 0) {
       mapped[symbol] = {
@@ -174,7 +142,7 @@ async function fetchCoinGeckoPrices() {
 }
 
 async function fetchFrankfurterRates() {
-  const symbols = Object.keys(FOREX_CATALOG)
+  const symbols = Object.keys(FOREX_ASSETS)
     .filter((code) => code !== 'USD')
     .join(',');
   const url = `${config.frankfurterApiUrl}?from=USD&to=${encodeURIComponent(symbols)}`;
@@ -195,12 +163,15 @@ async function fetchFrankfurterRates() {
   }
 
   const forex = {
-    USD: { symbol: 'USD', name: FOREX_CATALOG.USD, price_usd: 1, change_24h: 0 },
+    USD: { symbol: 'USD', name: FOREX_ASSETS.USD, price_usd: 1, change_24h: 0 },
   };
-  for (const [symbol, name] of Object.entries(FOREX_CATALOG)) {
+  const ratesFromUsd = { USD: 1 };
+
+  for (const [symbol, name] of Object.entries(FOREX_ASSETS)) {
     if (symbol === 'USD') continue;
     const unitsPerUsd = apiRates[symbol];
     if (typeof unitsPerUsd === 'number' && Number.isFinite(unitsPerUsd) && unitsPerUsd > 0) {
+      ratesFromUsd[symbol] = Number(unitsPerUsd.toFixed(6));
       forex[symbol] = {
         symbol,
         name,
@@ -208,22 +179,18 @@ async function fetchFrankfurterRates() {
         change_24h: 0,
       };
     } else {
+      ratesFromUsd[symbol] = FALLBACK_RATES_FROM_USD[symbol];
       forex[symbol] = FALLBACK_FOREX[symbol];
     }
   }
 
-  const usdTry =
-    typeof apiRates.TRY === 'number' && Number.isFinite(apiRates.TRY) && apiRates.TRY > 0
-      ? Number(apiRates.TRY.toFixed(4))
-      : FALLBACK_RATES.usd_try;
-  const eurPerUsd =
-    typeof apiRates.EUR === 'number' && Number.isFinite(apiRates.EUR) && apiRates.EUR > 0
-      ? apiRates.EUR
-      : 1 / FALLBACK_FOREX.EUR.price_usd;
+  const usdTry = ratesFromUsd.TRY;
+  const eurPerUsd = ratesFromUsd.EUR;
   const eurTry = Number((usdTry / eurPerUsd).toFixed(2));
 
   return {
     forex,
+    rates_from_usd: ratesFromUsd,
     rates: {
       usd_try: Number(usdTry.toFixed(2)),
       eur_try: eurTry,
@@ -254,7 +221,9 @@ export async function getLiveMarketData() {
       crypto: cgResult.value,
       forex: fxResult.value.forex,
       rates: fxResult.value.rates,
+      rates_from_usd: fxResult.value.rates_from_usd,
       watchlist: buildWatchlist(cgResult.value, fxResult.value.forex, fxResult.value.rates),
+      supported_assets: SUPPORTED_ASSETS_LIST,
       updated_at: new Date().toISOString(),
     };
     marketCache = {
@@ -273,11 +242,16 @@ export async function getLiveMarketData() {
     const crypto = cgOk ? cgResult.value : prev?.crypto || FALLBACK_CRYPTO;
     const forex = fxOk ? fxResult.value.forex : prev?.forex || FALLBACK_FOREX;
     const rates = fxOk ? fxResult.value.rates : prev?.rates || FALLBACK_RATES;
+    const ratesFromUsd = fxOk
+      ? fxResult.value.rates_from_usd
+      : prev?.rates_from_usd || FALLBACK_RATES_FROM_USD;
     const payload = {
       crypto,
       forex,
       rates,
+      rates_from_usd: ratesFromUsd,
       watchlist: buildWatchlist(crypto, forex, rates),
+      supported_assets: SUPPORTED_ASSETS_LIST,
       updated_at: new Date().toISOString(),
     };
     marketCache = {
@@ -303,7 +277,9 @@ export async function getLiveMarketData() {
     crypto: FALLBACK_CRYPTO,
     forex: FALLBACK_FOREX,
     rates: FALLBACK_RATES,
+    rates_from_usd: FALLBACK_RATES_FROM_USD,
     watchlist: buildWatchlist(FALLBACK_CRYPTO, FALLBACK_FOREX, FALLBACK_RATES),
+    supported_assets: SUPPORTED_ASSETS_LIST,
     updated_at: new Date().toISOString(),
     source: 'fallback',
     stale: true,
@@ -313,10 +289,10 @@ export async function getLiveMarketData() {
 export function getKnownAssetName(assetType, symbol) {
   const normalizedSymbol = String(symbol || '').trim().toUpperCase();
   if (assetType === 'crypto') {
-    return CRYPTO_CATALOG[normalizedSymbol]?.name || null;
+    return CRYPTO_ASSETS[normalizedSymbol]?.name || null;
   }
   if (assetType === 'forex') {
-    return FOREX_CATALOG[normalizedSymbol] || null;
+    return FOREX_ASSETS[normalizedSymbol] || null;
   }
   return null;
 }

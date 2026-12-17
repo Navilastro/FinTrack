@@ -7,11 +7,13 @@ import {
   updatePortfolioAsset,
 } from './api/assets.js';
 import { fetchMarketData, fetchNewsData } from './api/market.js';
+import { BASE_CURRENCIES } from './data/assetCatalog.js';
 import {
   FALLBACK_MARKET_SNAPSHOT,
   FALLBACK_NEWS_SNAPSHOT,
   computeDemoPortfolio,
 } from './data/demoPortfolio.js';
+import { convertFromUsd, getFxRate } from './utils/formatters.js';
 import Navbar from './components/Navbar.jsx';
 import AuthModal from './components/AuthModal.jsx';
 import AssetModal from './components/AssetModal.jsx';
@@ -20,6 +22,20 @@ import OverviewTab from './pages/OverviewTab.jsx';
 import PortfolioTab from './pages/PortfolioTab.jsx';
 import MarketsTab from './pages/MarketsTab.jsx';
 import NewsTab from './pages/NewsTab.jsx';
+
+const BASE_CURRENCY_STORAGE_KEY = 'fintrack_base_currency';
+
+function readInitialBaseCurrency() {
+  try {
+    const saved = localStorage.getItem(BASE_CURRENCY_STORAGE_KEY);
+    if (saved && BASE_CURRENCIES.some((item) => item.code === saved)) {
+      return saved;
+    }
+  } catch (_err) {
+    return 'USD';
+  }
+  return 'USD';
+}
 
 const TAB_HEADINGS = {
   overview: {
@@ -58,6 +74,7 @@ export default function App() {
   const [activeTab, setActiveTab] = useState('overview');
   const [searchQuery, setSearchQuery] = useState('');
   const [typeFilter, setTypeFilter] = useState('all');
+  const [baseCurrency, setBaseCurrency] = useState(readInitialBaseCurrency);
 
   const [marketData, setMarketData] = useState(FALLBACK_MARKET_SNAPSHOT);
   const [newsData, setNewsData] = useState(FALLBACK_NEWS_SNAPSHOT);
@@ -105,6 +122,14 @@ export default function App() {
     loadUserPortfolio();
   }, [loadUserPortfolio]);
 
+  useEffect(() => {
+    try {
+      localStorage.setItem(BASE_CURRENCY_STORAGE_KEY, baseCurrency);
+    } catch (_err) {
+    }
+  }, [baseCurrency]);
+
+  const fxRate = useMemo(() => getFxRate(marketData, baseCurrency), [marketData, baseCurrency]);
   const demoPortfolio = useMemo(() => computeDemoPortfolio(marketData), [marketData]);
   const activePortfolio = isAuthenticated && userPortfolio ? userPortfolio : demoPortfolio;
   const activeAssets = activePortfolio?.assets || [];
@@ -154,16 +179,25 @@ export default function App() {
   }
 
   function handleExportCsv() {
-    const header = ['Asset Name', 'Symbol', 'Type', 'Quantity', 'Avg Buy Price (USD)', 'Live Price (USD)', 'Current Value (USD)', 'Profit/Loss (USD)'];
+    const header = [
+      'Asset Name',
+      'Symbol',
+      'Type',
+      'Quantity',
+      `Avg Buy Price (${baseCurrency})`,
+      `Live Price (${baseCurrency})`,
+      `Current Value (${baseCurrency})`,
+      `Profit/Loss (${baseCurrency})`,
+    ];
     const rows = activeAssets.map((item) => [
       `"${String(item.asset_name).replace(/"/g, '""')}"`,
       item.symbol,
       item.asset_type,
       item.quantity,
-      item.avg_buy_price,
-      item.live_price,
-      item.current_value,
-      item.profit_loss,
+      Number(convertFromUsd(item.avg_buy_price, fxRate).toFixed(4)),
+      Number(convertFromUsd(item.live_price, fxRate).toFixed(4)),
+      Number(convertFromUsd(item.current_value, fxRate).toFixed(2)),
+      Number(convertFromUsd(item.profit_loss, fxRate).toFixed(2)),
     ]);
     const csv = [header.join(','), ...rows.map((r) => r.join(','))].join('\n');
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
@@ -218,8 +252,22 @@ export default function App() {
             <span>/</span>
             <span>{formatStatusTimestamp(marketData?.updated_at)}</span>
           </div>
-          <div>
-            Base currency <strong className="text-dark ms-1">USD</strong>
+          <div className="d-flex align-items-center gap-2">
+            <label htmlFor="base-currency-select" className="mb-0">
+              Base currency
+            </label>
+            <select
+              id="base-currency-select"
+              className="form-select form-select-sm w-auto"
+              value={baseCurrency}
+              onChange={(e) => setBaseCurrency(e.target.value)}
+            >
+              {BASE_CURRENCIES.map((item) => (
+                <option key={item.code} value={item.code}>
+                  {item.label}
+                </option>
+              ))}
+            </select>
           </div>
         </div>
 
@@ -260,6 +308,8 @@ export default function App() {
                 summary={activeSummary}
                 marketData={marketData}
                 newsData={newsData}
+                baseCurrency={baseCurrency}
+                fxRate={fxRate}
                 searchQuery={searchQuery}
                 onSearchChange={setSearchQuery}
                 typeFilter={typeFilter}
@@ -276,6 +326,8 @@ export default function App() {
               <PortfolioTab
                 assets={activeAssets}
                 summary={activeSummary}
+                baseCurrency={baseCurrency}
+                fxRate={fxRate}
                 searchQuery={searchQuery}
                 onSearchChange={setSearchQuery}
                 typeFilter={typeFilter}
@@ -287,7 +339,9 @@ export default function App() {
               />
             )}
 
-            {activeTab === 'markets' && <MarketsTab marketData={marketData} />}
+            {activeTab === 'markets' && (
+              <MarketsTab marketData={marketData} baseCurrency={baseCurrency} fxRate={fxRate} />
+            )}
 
             {activeTab === 'news' && <NewsTab newsData={newsData} />}
           </>
@@ -310,6 +364,9 @@ export default function App() {
       <AssetModal
         show={assetModalState.show}
         editingAsset={assetModalState.editingAsset}
+        marketData={marketData}
+        baseCurrency={baseCurrency}
+        fxRate={fxRate}
         onClose={() => setAssetModalState({ show: false, editingAsset: null })}
         onSave={handleSaveAsset}
       />
