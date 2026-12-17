@@ -26,10 +26,7 @@ export const BASE_CURRENCIES = [
   { code: 'JPY', symbol: '\u00A5', label: 'JPY (\u00A5)', decimals: 0 },
 ];
 
-export const QUANTITY_QUICK_FILLS = {
-  crypto: ['0.1', '0.5', '1', '5', '10'],
-  forex: ['10', '100', '500', '1000'],
-};
+export const QUANTITY_DELTAS = [-100, -10, 10, 100];
 
 export const ASSET_BADGE_STYLES = {
   BTC: { bg: '#fff4e5', color: '#d97706' },

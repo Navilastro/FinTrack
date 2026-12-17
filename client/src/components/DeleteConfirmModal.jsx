@@ -1,8 +1,13 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 export default function DeleteConfirmModal({ asset, onCancel, onConfirm }) {
   const [error, setError] = useState('');
   const [deleting, setDeleting] = useState(false);
+
+  useEffect(() => {
+    setDeleting(false);
+    setError('');
+  }, [asset]);
 
   if (!asset) return null;
 
@@ -13,6 +18,7 @@ export default function DeleteConfirmModal({ asset, onCancel, onConfirm }) {
       await onConfirm(asset);
     } catch (err) {
       setError(err.message || 'Failed to delete asset');
+    } finally {
       setDeleting(false);
     }
   }
@@ -23,7 +29,13 @@ export default function DeleteConfirmModal({ asset, onCancel, onConfirm }) {
         <div className="modal-content border-0 shadow-lg rounded-4">
           <div className="modal-header border-0 pb-0 px-4 pt-4">
             <h6 className="modal-title fw-bold">Remove Asset</h6>
-            <button type="button" className="btn-close" aria-label="Close" onClick={onCancel}></button>
+            <button
+              type="button"
+              className="btn-close"
+              aria-label="Close"
+              onClick={onCancel}
+              disabled={deleting}
+            ></button>
           </div>
           <div className="modal-body px-4 pt-2 pb-3">
             {error && (
@@ -36,7 +48,12 @@ export default function DeleteConfirmModal({ asset, onCancel, onConfirm }) {
             </p>
           </div>
           <div className="modal-footer border-0 px-4 pb-4 pt-0">
-            <button type="button" className="btn btn-sm btn-light border" onClick={onCancel}>
+            <button
+              type="button"
+              className="btn btn-sm btn-light border"
+              onClick={onCancel}
+              disabled={deleting}
+            >
               Cancel
             </button>
             <button type="button" className="btn btn-sm btn-danger" onClick={handleConfirm} disabled={deleting}>

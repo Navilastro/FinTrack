@@ -25,6 +25,19 @@ import NewsTab from './pages/NewsTab.jsx';
 
 const BASE_CURRENCY_STORAGE_KEY = 'fintrack_base_currency';
 
+const EMPTY_PORTFOLIO = {
+  assets: [],
+  summary: {
+    total_portfolio_value: 0,
+    total_initial_cost: 0,
+    net_profit_loss: 0,
+    net_profit_loss_percent: 0,
+    best_performer: null,
+    usd_try_rate: null,
+    asset_count: 0,
+  },
+};
+
 function readInitialBaseCurrency() {
   try {
     const saved = localStorage.getItem(BASE_CURRENCY_STORAGE_KEY);
@@ -67,6 +80,23 @@ function formatStatusTimestamp(iso) {
     hour: '2-digit',
     minute: '2-digit',
   });
+}
+
+function getLatestPortfolioTimestamp(assets, fallbackIso) {
+  if (!Array.isArray(assets) || assets.length === 0) {
+    return fallbackIso;
+  }
+  let latestMs = -Infinity;
+  let latestIso = fallbackIso;
+  for (const item of assets) {
+    if (!item?.updated_at) continue;
+    const ms = Date.parse(item.updated_at);
+    if (Number.isFinite(ms) && ms > latestMs) {
+      latestMs = ms;
+      latestIso = item.updated_at;
+    }
+  }
+  return latestIso;
 }
 
 export default function App() {
@@ -131,9 +161,18 @@ export default function App() {
 
   const fxRate = useMemo(() => getFxRate(marketData, baseCurrency), [marketData, baseCurrency]);
   const demoPortfolio = useMemo(() => computeDemoPortfolio(marketData), [marketData]);
-  const activePortfolio = isAuthenticated && userPortfolio ? userPortfolio : demoPortfolio;
+  const activePortfolio = isAuthenticated ? (userPortfolio || EMPTY_PORTFOLIO) : demoPortfolio;
   const activeAssets = activePortfolio?.assets || [];
-  const activeSummary = activePortfolio?.summary || demoPortfolio.summary;
+  const activeSummary = activePortfolio?.summary || EMPTY_PORTFOLIO.summary;
+  const statusTimestamp = useMemo(() => {
+    if (isAuthenticated) {
+      return getLatestPortfolioTimestamp(
+        userPortfolio?.assets,
+        userPortfolio?.market?.updated_at || marketData?.updated_at
+      );
+    }
+    return marketData?.updated_at;
+  }, [isAuthenticated, userPortfolio, marketData]);
 
   function openAuthPrompt(mode = 'login', notice = '') {
     setAuthModalState({ show: true, mode, notice });
@@ -248,9 +287,13 @@ export default function App() {
         <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4 ft-xs text-muted">
           <div className="d-flex align-items-center gap-2">
             <span className={`ft-status-dot ${isAuthenticated && !marketData?.stale ? 'live' : 'demo'}`}></span>
-            <span>{isAuthenticated ? 'Personal PostgreSQL portfolio' : 'Demo sample portfolio'}</span>
-            <span>/</span>
-            <span>{formatStatusTimestamp(marketData?.updated_at)}</span>
+            {!isAuthenticated && (
+              <>
+                <span>Demo sample portfolio</span>
+                <span>/</span>
+              </>
+            )}
+            <span>Last updated: {formatStatusTimestamp(statusTimestamp)}</span>
           </div>
           <div className="d-flex align-items-center gap-2">
             <label htmlFor="base-currency-select" className="mb-0">

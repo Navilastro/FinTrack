@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import {
   CRYPTO_OPTIONS,
   FOREX_OPTIONS,
-  QUANTITY_QUICK_FILLS,
+  QUANTITY_DELTAS,
   findKnownAssetName,
 } from '../data/assetCatalog.js';
 import { convertFromUsd, formatCurrency } from '../utils/formatters.js';
@@ -18,6 +18,42 @@ function formatPricePreset(value) {
   if (!Number.isFinite(num) || num <= 0) return '';
   const decimals = num >= 1 ? 2 : 4;
   return String(Number(num.toFixed(decimals)));
+}
+
+function getDefaultQuantity(type) {
+  return type === 'forex' ? '100' : '1';
+}
+
+function getMarketPriceUsd(marketData, type, sym) {
+  const normalizedSym = String(sym || '').trim().toUpperCase();
+  const bucket = type === 'forex' ? marketData?.forex : marketData?.crypto;
+  const raw = bucket?.[normalizedSym]?.price_usd;
+  return typeof raw === 'number' && Number.isFinite(raw) && raw > 0 ? raw : 0;
+}
+
+function getDefaultBuyPrice(marketData, type, sym) {
+  const livePrice = getMarketPriceUsd(marketData, type, sym);
+  return livePrice > 0 ? formatPricePreset(livePrice) : '100';
+}
+
+function getPriceDeltas(livePriceUsd, type) {
+  const ref = livePriceUsd > 0 ? livePriceUsd : type === 'forex' ? 1 : 100;
+  if (ref >= 1000) return [-100, -10, 10, 100];
+  if (ref >= 10) return [-10, -1, 1, 10];
+  if (ref >= 0.5) return [-0.5, -0.1, 0.1, 0.5];
+  return [-0.05, -0.01, 0.01, 0.05];
+}
+
+function adjustNumericInput(currentValue, delta, minPositive) {
+  const parsed = Number(currentValue);
+  const base = Number.isFinite(parsed) && parsed > 0 ? parsed : minPositive;
+  const next = base + delta;
+  const clamped = next > 0 ? next : minPositive;
+  return String(Number(clamped.toFixed(6)));
+}
+
+function formatDeltaLabel(delta) {
+  return delta > 0 ? `+${delta}` : `${delta}`;
 }
 
 export default function AssetModal({
@@ -50,8 +86,8 @@ export default function AssetModal({
       setAssetType('crypto');
       setSymbol('BTC');
       setAssetName('Bitcoin');
-      setQuantity('');
-      setAvgBuyPrice('');
+      setQuantity(getDefaultQuantity('crypto'));
+      setAvgBuyPrice(getDefaultBuyPrice(marketData, 'crypto', 'BTC'));
     }
   }, [show, editingAsset]);
 
@@ -59,33 +95,23 @@ export default function AssetModal({
 
   const catalogOptions = assetType === 'forex' ? FOREX_OPTIONS : CRYPTO_OPTIONS;
   const normalizedSymbol = symbol.trim().toUpperCase();
-  const marketBucket = assetType === 'forex' ? marketData?.forex : marketData?.crypto;
-  const rawLivePriceUsd = marketBucket?.[normalizedSymbol]?.price_usd;
-  const livePriceUsd =
-    typeof rawLivePriceUsd === 'number' && Number.isFinite(rawLivePriceUsd) && rawLivePriceUsd > 0
-      ? rawLivePriceUsd
-      : 0;
+  const livePriceUsd = getMarketPriceUsd(marketData, assetType, normalizedSymbol);
 
   const quantityStep = assetType === 'crypto' ? '0.1' : '1';
-  const priceStep = assetType === 'forex' || (livePriceUsd > 0 && livePriceUsd < 10) ? '0.01' : '1';
-  const quantityPresets = QUANTITY_QUICK_FILLS[assetType] || QUANTITY_QUICK_FILLS.crypto;
-  const pricePresets =
-    livePriceUsd > 0
-      ? [
-          { label: '-5%', value: formatPricePreset(livePriceUsd * 0.95) },
-          { label: 'Live', value: formatPricePreset(livePriceUsd) },
-          { label: '+5%', value: formatPricePreset(livePriceUsd * 1.05) },
-        ]
-      : [
-          { label: '$1', value: '1' },
-          { label: '$10', value: '10' },
-          { label: '$100', value: '100' },
-          { label: '$1000', value: '1000' },
-        ];
+  const priceStep =
+    livePriceUsd > 0 && livePriceUsd < 0.5
+      ? '0.001'
+      : assetType === 'forex' || (livePriceUsd > 0 && livePriceUsd < 10)
+        ? '0.01'
+        : '1';
+  const priceDeltas = getPriceDeltas(livePriceUsd, assetType);
 
   function handleQuickPick(item) {
     setSymbol(item.symbol);
     setAssetName(item.name);
+    if (!editingAsset) {
+      setAvgBuyPrice(getDefaultBuyPrice(marketData, assetType, item.symbol));
+    }
   }
 
   function handleSymbolChange(nextRaw) {
@@ -94,6 +120,7 @@ export default function AssetModal({
     const knownName = findKnownAssetName(assetType, nextSym);
     if (knownName && !editingAsset) {
       setAssetName(knownName);
+      setAvgBuyPrice(getDefaultBuyPrice(marketData, assetType, nextSym));
     }
   }
 
@@ -173,6 +200,8 @@ export default function AssetModal({
                       const first = nextList[0];
                       setSymbol(first.symbol);
                       setAssetName(first.name);
+                      setQuantity(getDefaultQuantity(nextType));
+                      setAvgBuyPrice(getDefaultBuyPrice(marketData, nextType, first.symbol));
                     }
                   }}
                 >
@@ -236,23 +265,23 @@ export default function AssetModal({
                     step={quantityStep}
                     min={quantityStep}
                     className="form-control"
-                    placeholder={assetType === 'crypto' ? '0.5' : '100'}
+                    placeholder={assetType === 'crypto' ? '1' : '100'}
                     value={quantity}
                     onKeyDown={blockNonPositiveNumberKeys}
                     onChange={(e) => setQuantity(e.target.value)}
                     required
                   />
                   <div className="d-flex gap-1 flex-wrap mt-2">
-                    {quantityPresets.map((preset) => (
+                    {QUANTITY_DELTAS.map((delta) => (
                       <button
-                        key={preset}
+                        key={delta}
                         type="button"
-                        className={`btn btn-xs ${
-                          quantity === preset ? 'btn-primary ft-primary-btn' : 'btn-light border'
-                        }`}
-                        onClick={() => setQuantity(preset)}
+                        className="btn btn-xs btn-light border"
+                        onClick={() =>
+                          setQuantity((prev) => adjustNumericInput(prev, delta, Number(quantityStep)))
+                        }
                       >
-                        {preset}
+                        {formatDeltaLabel(delta)}
                       </button>
                     ))}
                   </div>
@@ -275,16 +304,16 @@ export default function AssetModal({
                     required
                   />
                   <div className="d-flex gap-1 flex-wrap mt-2">
-                    {pricePresets.map((preset) => (
+                    {priceDeltas.map((delta) => (
                       <button
-                        key={preset.label}
+                        key={delta}
                         type="button"
-                        className={`btn btn-xs ${
-                          avgBuyPrice === preset.value ? 'btn-primary ft-primary-btn' : 'btn-light border'
-                        }`}
-                        onClick={() => setAvgBuyPrice(preset.value)}
+                        className="btn btn-xs btn-light border"
+                        onClick={() =>
+                          setAvgBuyPrice((prev) => adjustNumericInput(prev, delta, Number(priceStep)))
+                        }
                       >
-                        {preset.label}
+                        {formatDeltaLabel(delta)}
                       </button>
                     ))}
                   </div>

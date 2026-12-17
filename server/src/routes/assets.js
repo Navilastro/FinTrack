@@ -204,7 +204,7 @@ router.get('/:id', validateAssetId, async (req, res) => {
   }
 
   const row = dbResult.rows[0];
-  if (row.user_id !== req.user.id) {
+  if (Number(row.user_id) !== Number(req.user.id)) {
     return res.status(403).json({ error: 'Forbidden: you do not have permission to access this asset' });
   }
 
@@ -235,7 +235,7 @@ router.put('/:id', validateAssetId, async (req, res) => {
     return res.status(404).json({ error: 'Asset not found' });
   }
 
-  if (existing.rows[0].user_id !== req.user.id) {
+  if (Number(existing.rows[0].user_id) !== Number(req.user.id)) {
     return res.status(403).json({ error: 'Forbidden: you do not have permission to modify this asset' });
   }
 
@@ -260,7 +260,7 @@ router.delete('/:id', validateAssetId, async (req, res) => {
     return res.status(404).json({ error: 'Asset not found' });
   }
 
-  if (existing.rows[0].user_id !== req.user.id) {
+  if (Number(existing.rows[0].user_id) !== Number(req.user.id)) {
     return res.status(403).json({ error: 'Forbidden: you do not have permission to delete this asset' });
   }
 
