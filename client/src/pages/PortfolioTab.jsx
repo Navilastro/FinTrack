@@ -4,8 +4,11 @@ import AssetTable from '../components/AssetTable.jsx';
 export default function PortfolioTab({
   assets,
   summary,
+  marketData,
   baseCurrency,
   fxRate,
+  compareCurrency,
+  onCompareCurrencyChange,
   searchQuery,
   onSearchChange,
   typeFilter,
@@ -17,7 +20,15 @@ export default function PortfolioTab({
 }) {
   return (
     <>
-      <KpiCards summary={summary} baseCurrency={baseCurrency} fxRate={fxRate} isDemo={isDemo} />
+      <KpiCards
+        summary={summary}
+        marketData={marketData}
+        baseCurrency={baseCurrency}
+        fxRate={fxRate}
+        compareCurrency={compareCurrency}
+        onCompareCurrencyChange={onCompareCurrencyChange}
+        isDemo={isDemo}
+      />
 
       <AssetTable
         assets={assets}

@@ -1,22 +1,42 @@
+import { BASE_CURRENCIES } from '../data/assetCatalog.js';
 import {
   convertFromUsd,
   formatCurrency,
   formatPercent,
   formatSignedCurrency,
   getAssetBadgeStyle,
+  getFxRate,
 } from '../utils/formatters.js';
 
-export default function KpiCards({ summary, baseCurrency = 'USD', fxRate = 1, isDemo }) {
+export default function KpiCards({
+  summary,
+  marketData,
+  baseCurrency = 'USD',
+  fxRate = 1,
+  compareCurrency = 'TRY',
+  onCompareCurrencyChange,
+  isDemo,
+}) {
   const totalValue = convertFromUsd(summary?.total_portfolio_value ?? 0, fxRate);
   const totalCost = convertFromUsd(summary?.total_initial_cost ?? 0, fxRate);
   const netProfitLoss = convertFromUsd(summary?.net_profit_loss ?? 0, fxRate);
   const netProfitLossPercent = summary?.net_profit_loss_percent ?? 0;
   const bestPerformer = summary?.best_performer || null;
-  const usdTryRate = summary?.usd_try_rate ?? 34.85;
 
   const isPositiveNet = netProfitLoss >= 0;
   const bestStyle = getAssetBadgeStyle(bestPerformer?.symbol);
-  const showTryRate = baseCurrency === 'USD' || baseCurrency === 'TRY';
+
+  const fallbackTarget = baseCurrency === 'USD' ? 'TRY' : 'USD';
+  const effectiveTarget =
+    compareCurrency && compareCurrency !== baseCurrency ? compareCurrency : fallbackTarget;
+  const compareOptions = BASE_CURRENCIES.filter((item) => item.code !== baseCurrency);
+
+  const baseRateFromUsd = getFxRate(marketData, baseCurrency);
+  const targetRateFromUsd =
+    effectiveTarget === 'TRY' && !marketData?.rates_from_usd?.TRY && summary?.usd_try_rate
+      ? Number(summary.usd_try_rate)
+      : getFxRate(marketData, effectiveTarget);
+  const crossRate = baseRateFromUsd > 0 ? targetRateFromUsd / baseRateFromUsd : targetRateFromUsd;
 
   return (
     <div className="row g-3 mb-4">
@@ -91,16 +111,30 @@ export default function KpiCards({ summary, baseCurrency = 'USD', fxRate = 1, is
 
       <div className="col-12 col-sm-6 col-xl-3">
         <div className="card ft-card h-100 p-4">
-          <div className="d-flex justify-content-between align-items-start mb-3">
-            <span className="text-muted small">
-              {showTryRate ? 'USD / TRY exchange rate' : `USD / ${baseCurrency} exchange rate`}
-            </span>
+          <div className="d-flex justify-content-between align-items-start mb-2">
+            <div>
+              <span className="text-muted small d-block mb-1">
+                {baseCurrency} / {effectiveTarget} exchange rate
+              </span>
+              <select
+                aria-label="Compare base currency against"
+                className="form-select form-select-sm w-auto ft-xs py-1"
+                value={effectiveTarget}
+                onChange={(e) => onCompareCurrencyChange?.(e.target.value)}
+              >
+                {compareOptions.map((item) => (
+                  <option key={item.code} value={item.code}>
+                    {item.label}
+                  </option>
+                ))}
+              </select>
+            </div>
             <span className="ft-kpi-badge-icon amber">
               <i className="bi bi-globe"></i>
             </span>
           </div>
           <div className="fs-2 fw-bold text-dark mb-3">
-            {showTryRate ? `${Number(usdTryRate).toFixed(2)} \u20BA` : formatCurrency(fxRate, baseCurrency, 4)}
+            {formatCurrency(crossRate, effectiveTarget, crossRate >= 10 ? 2 : 4)}
           </div>
           <div className="d-flex align-items-center gap-2 mt-auto">
             <span className="badge bg-light text-secondary border">FOREX</span>

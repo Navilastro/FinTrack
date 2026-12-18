@@ -44,9 +44,10 @@ function getPriceDeltas(livePriceUsd, type) {
   return [-0.05, -0.01, 0.01, 0.05];
 }
 
-function adjustNumericInput(currentValue, delta, minPositive) {
+function adjustNumericInput(currentValue, delta, minPositive, fallbackValue = minPositive) {
   const parsed = Number(currentValue);
-  const base = Number.isFinite(parsed) && parsed > 0 ? parsed : minPositive;
+  const hasCurrent = String(currentValue).trim() !== '' && Number.isFinite(parsed) && parsed > 0;
+  const base = hasCurrent ? parsed : Number(fallbackValue) > 0 ? Number(fallbackValue) : minPositive;
   const next = base + delta;
   const clamped = next > 0 ? next : minPositive;
   return String(Number(clamped.toFixed(6)));
@@ -105,6 +106,8 @@ export default function AssetModal({
         ? '0.01'
         : '1';
   const priceDeltas = getPriceDeltas(livePriceUsd, assetType);
+  const defaultQuantity = getDefaultQuantity(assetType);
+  const defaultBuyPrice = getDefaultBuyPrice(marketData, assetType, normalizedSymbol);
 
   function handleQuickPick(item) {
     setSymbol(item.symbol);
@@ -128,8 +131,10 @@ export default function AssetModal({
     event.preventDefault();
     setError('');
 
-    const parsedQuantity = Number(quantity);
-    const parsedBuyPrice = Number(avgBuyPrice);
+    const effectiveQuantityRaw = !editingAsset && quantity.trim() === '' ? defaultQuantity : quantity;
+    const effectiveBuyPriceRaw = !editingAsset && avgBuyPrice.trim() === '' ? defaultBuyPrice : avgBuyPrice;
+    const parsedQuantity = Number(effectiveQuantityRaw);
+    const parsedBuyPrice = Number(effectiveBuyPriceRaw);
 
     if (!symbol.trim()) {
       setError('Symbol is required');
@@ -278,7 +283,9 @@ export default function AssetModal({
                         type="button"
                         className="btn btn-xs btn-light border"
                         onClick={() =>
-                          setQuantity((prev) => adjustNumericInput(prev, delta, Number(quantityStep)))
+                          setQuantity((prev) =>
+                            adjustNumericInput(prev, delta, Number(quantityStep), defaultQuantity)
+                          )
                         }
                       >
                         {formatDeltaLabel(delta)}
@@ -297,7 +304,7 @@ export default function AssetModal({
                     step={priceStep}
                     min={priceStep}
                     className="form-control"
-                    placeholder={livePriceUsd > 0 ? formatPricePreset(livePriceUsd) : '100.00'}
+                    placeholder={defaultBuyPrice}
                     value={avgBuyPrice}
                     onKeyDown={blockNonPositiveNumberKeys}
                     onChange={(e) => setAvgBuyPrice(e.target.value)}
@@ -310,7 +317,9 @@ export default function AssetModal({
                         type="button"
                         className="btn btn-xs btn-light border"
                         onClick={() =>
-                          setAvgBuyPrice((prev) => adjustNumericInput(prev, delta, Number(priceStep)))
+                          setAvgBuyPrice((prev) =>
+                            adjustNumericInput(prev, delta, Number(priceStep), defaultBuyPrice)
+                          )
                         }
                       >
                         {formatDeltaLabel(delta)}
@@ -319,7 +328,7 @@ export default function AssetModal({
                   </div>
                   {showBasePreview && (
                     <div className="ft-xs text-muted mt-1">
-                      &approx; {formatCurrency(convertFromUsd(parsedBuyPreview, fxRate), baseCurrency, 4)} in {baseCurrency}
+                      {formatCurrency(convertFromUsd(parsedBuyPreview, fxRate), baseCurrency, 4)} in {baseCurrency}
                     </div>
                   )}
                 </div>

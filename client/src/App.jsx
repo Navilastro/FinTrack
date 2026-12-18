@@ -105,6 +105,9 @@ export default function App() {
   const [searchQuery, setSearchQuery] = useState('');
   const [typeFilter, setTypeFilter] = useState('all');
   const [baseCurrency, setBaseCurrency] = useState(readInitialBaseCurrency);
+  const [compareCurrency, setCompareCurrency] = useState(() =>
+    readInitialBaseCurrency() === 'USD' ? 'TRY' : 'USD'
+  );
 
   const [marketData, setMarketData] = useState(FALLBACK_MARKET_SNAPSHOT);
   const [newsData, setNewsData] = useState(FALLBACK_NEWS_SNAPSHOT);
@@ -158,6 +161,12 @@ export default function App() {
     } catch (_err) {
     }
   }, [baseCurrency]);
+
+  useEffect(() => {
+    if (compareCurrency === baseCurrency) {
+      setCompareCurrency(baseCurrency === 'USD' ? 'TRY' : 'USD');
+    }
+  }, [baseCurrency, compareCurrency]);
 
   const fxRate = useMemo(() => getFxRate(marketData, baseCurrency), [marketData, baseCurrency]);
   const demoPortfolio = useMemo(() => computeDemoPortfolio(marketData), [marketData]);
@@ -353,6 +362,8 @@ export default function App() {
                 newsData={newsData}
                 baseCurrency={baseCurrency}
                 fxRate={fxRate}
+                compareCurrency={compareCurrency}
+                onCompareCurrencyChange={setCompareCurrency}
                 searchQuery={searchQuery}
                 onSearchChange={setSearchQuery}
                 typeFilter={typeFilter}
@@ -369,8 +380,11 @@ export default function App() {
               <PortfolioTab
                 assets={activeAssets}
                 summary={activeSummary}
+                marketData={marketData}
                 baseCurrency={baseCurrency}
                 fxRate={fxRate}
+                compareCurrency={compareCurrency}
+                onCompareCurrencyChange={setCompareCurrency}
                 searchQuery={searchQuery}
                 onSearchChange={setSearchQuery}
                 typeFilter={typeFilter}

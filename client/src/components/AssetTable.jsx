@@ -167,11 +167,7 @@ export default function AssetTable({
         <span>
           Showing {filteredAssets.length} of {allAssets.length} assets
         </span>
-        <span>
-          {isDemo
-            ? 'Demo portfolio values; sign in to save your own holdings'
-            : 'Prices from CoinGecko & Frankfurter APIs'}
-        </span>
+        {isDemo && <span>Demo portfolio values; sign in to save your own holdings</span>}
       </div>
     </div>
   );

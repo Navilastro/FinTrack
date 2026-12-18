@@ -11,6 +11,8 @@ export default function OverviewTab({
   newsData,
   baseCurrency,
   fxRate,
+  compareCurrency,
+  onCompareCurrencyChange,
   searchQuery,
   onSearchChange,
   typeFilter,
@@ -23,7 +25,15 @@ export default function OverviewTab({
 }) {
   return (
     <>
-      <KpiCards summary={summary} baseCurrency={baseCurrency} fxRate={fxRate} isDemo={isDemo} />
+      <KpiCards
+        summary={summary}
+        marketData={marketData}
+        baseCurrency={baseCurrency}
+        fxRate={fxRate}
+        compareCurrency={compareCurrency}
+        onCompareCurrencyChange={onCompareCurrencyChange}
+        isDemo={isDemo}
+      />
 
       <PortfolioCharts assets={assets} baseCurrency={baseCurrency} fxRate={fxRate} />
 

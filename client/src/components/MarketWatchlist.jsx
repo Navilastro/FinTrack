@@ -180,13 +180,14 @@ export default function MarketWatchlist({
         )}
       </div>
 
-      <div className="pt-3 mt-auto border-top ft-xs text-muted d-flex justify-content-between align-items-center">
-        <span>
-          <i className="bi bi-clock me-1"></i>
-          {marketData?.stale ? 'Cached / fallback snapshot' : 'Live CoinGecko & Frankfurter prices'}
-        </span>
-        <span>{marketData?.source ? `Source: ${marketData.source}` : ''}</span>
-      </div>
+      {marketData?.stale && (
+        <div className="pt-3 mt-auto border-top ft-xs text-muted d-flex align-items-center">
+          <span>
+            <i className="bi bi-clock me-1"></i>
+            Cached / fallback snapshot
+          </span>
+        </div>
+      )}
     </div>
   );
 }

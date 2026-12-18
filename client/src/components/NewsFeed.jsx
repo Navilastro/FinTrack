@@ -101,10 +101,11 @@ export default function NewsFeed({ newsData, compact = false, onViewNews }) {
         )}
       </div>
 
-      <div className="pt-3 mt-auto border-top d-flex justify-content-between align-items-center ft-xs text-muted">
-        <span>Sources: CNBC Finance &amp; Yahoo Finance RSS</span>
-        <span>{newsData?.stale ? 'Sample / cached feed' : 'Live RSS feed'}</span>
-      </div>
+      {newsData?.stale && (
+        <div className="pt-3 mt-auto border-top d-flex align-items-center ft-xs text-muted">
+          <span>Sample / cached feed</span>
+        </div>
+      )}
     </div>
   );
 }
