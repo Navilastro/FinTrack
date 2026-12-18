@@ -16,14 +16,15 @@ async function seedDatabase() {
     const passwordHash = await bcrypt.hash(config.seedPassword, config.bcryptCost);
 
     await pool.query('BEGIN');
-    await pool.query('TRUNCATE TABLE portfolio_assets, users RESTART IDENTITY CASCADE');
 
     const usersResult = await pool.query(
-      'INSERT INTO users (full_name, email, password_hash) VALUES ($1, $2, $3) RETURNING id, full_name, email',
+      'INSERT INTO users (full_name, email, password_hash) VALUES ($1, $2, $3) ON CONFLICT (email) DO UPDATE SET full_name = EXCLUDED.full_name, password_hash = EXCLUDED.password_hash RETURNING id, full_name, email',
       ['FinTrack Demo', 'fintrack@mail.com', passwordHash]
     );
 
     const demoUserId = usersResult.rows[0].id;
+
+    await pool.query('DELETE FROM portfolio_assets WHERE user_id = $1', [demoUserId]);
 
     await pool.query(
       'INSERT INTO portfolio_assets (user_id, asset_type, symbol, asset_name, quantity, avg_buy_price) VALUES ($1, $2, $3, $4, $5, $6), ($7, $8, $9, $10, $11, $12), ($13, $14, $15, $16, $17, $18)',
