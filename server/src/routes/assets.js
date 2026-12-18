@@ -27,18 +27,27 @@ function validateAssetId(req, res, next) {
   return next();
 }
 
+const STRICT_POSITIVE_DECIMAL_PATTERN = /^\d+(\.\d+)?$/;
+
 function parsePositiveNumber(value) {
-  if (typeof value === 'boolean' || value === null || value === undefined || typeof value === 'object') {
-    return null;
+  if (typeof value === 'number') {
+    if (!Number.isFinite(value) || value <= 0 || value >= 1e10) {
+      return null;
+    }
+    return value;
   }
-  if (typeof value === 'string' && value.trim() === '') {
-    return null;
+  if (typeof value === 'string') {
+    const trimmed = value.trim();
+    if (!STRICT_POSITIVE_DECIMAL_PATTERN.test(trimmed)) {
+      return null;
+    }
+    const parsed = Number(trimmed);
+    if (!Number.isFinite(parsed) || parsed <= 0 || parsed >= 1e10) {
+      return null;
+    }
+    return parsed;
   }
-  const parsed = Number(value);
-  if (!Number.isFinite(parsed) || parsed <= 0 || parsed >= 1e10) {
-    return null;
-  }
-  return parsed;
+  return null;
 }
 
 function validateAssetPayload(body) {

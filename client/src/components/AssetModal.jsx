@@ -7,10 +7,38 @@ import {
 } from '../data/assetCatalog.js';
 import { convertFromUsd, formatCurrency } from '../utils/formatters.js';
 
-function blockNonPositiveNumberKeys(event) {
-  if (['-', '+', 'e', 'E'].includes(event.key)) {
-    event.preventDefault();
+const STRICT_DOT_DECIMAL_PATTERN = /^\d+(\.\d+)?$/;
+
+function getNumericInputError(rawValue, fieldLabel, allowEmpty = false) {
+  if (rawValue === '') {
+    return allowEmpty ? '' : `${fieldLabel} is required`;
   }
+  if (
+    !/^[0-9.]+$/.test(rawValue) ||
+    (rawValue.match(/\./g) || []).length > 1 ||
+    rawValue.startsWith('.')
+  ) {
+    return `${fieldLabel} must contain only digits and a dot (e.g. 1.5)`;
+  }
+  if (rawValue.endsWith('.')) {
+    return '';
+  }
+  const parsed = Number(rawValue);
+  if (!Number.isFinite(parsed) || parsed <= 0 || parsed >= 1e10) {
+    return `${fieldLabel} must be greater than 0`;
+  }
+  return '';
+}
+
+function getSubmitNumericError(rawValue, fieldLabel) {
+  if (!STRICT_DOT_DECIMAL_PATTERN.test(rawValue)) {
+    return `${fieldLabel} must contain only digits and a dot (e.g. 1.5)`;
+  }
+  const parsed = Number(rawValue);
+  if (!Number.isFinite(parsed) || parsed <= 0 || parsed >= 1e10) {
+    return `${fieldLabel} must be greater than 0`;
+  }
+  return '';
 }
 
 function formatPricePreset(value) {
@@ -45,12 +73,22 @@ function getPriceDeltas(livePriceUsd, type) {
 }
 
 function adjustNumericInput(currentValue, delta, minPositive, fallbackValue = minPositive) {
+  if (currentValue !== '' && !STRICT_DOT_DECIMAL_PATTERN.test(currentValue)) {
+    return currentValue;
+  }
   const parsed = Number(currentValue);
-  const hasCurrent = String(currentValue).trim() !== '' && Number.isFinite(parsed) && parsed > 0;
+  const hasCurrent = currentValue !== '' && Number.isFinite(parsed) && parsed > 0;
   const base = hasCurrent ? parsed : Number(fallbackValue) > 0 ? Number(fallbackValue) : minPositive;
   const next = base + delta;
   const clamped = next > 0 ? next : minPositive;
   return String(Number(clamped.toFixed(6)));
+}
+
+function handleArrowStep(event, stepValue, minPositive, fallbackValue, setter) {
+  if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
+  event.preventDefault();
+  const delta = event.key === 'ArrowUp' ? Number(stepValue) : -Number(stepValue);
+  setter((prev) => adjustNumericInput(prev, delta, minPositive, fallbackValue));
 }
 
 function formatDeltaLabel(delta) {
@@ -108,6 +146,9 @@ export default function AssetModal({
   const priceDeltas = getPriceDeltas(livePriceUsd, assetType);
   const defaultQuantity = getDefaultQuantity(assetType);
   const defaultBuyPrice = getDefaultBuyPrice(marketData, assetType, normalizedSymbol);
+  const allowEmptyDefaults = !editingAsset;
+  const quantityFieldError = getNumericInputError(quantity, 'Quantity', allowEmptyDefaults);
+  const buyPriceFieldError = getNumericInputError(avgBuyPrice, 'Average buy price', allowEmptyDefaults);
 
   function handleQuickPick(item) {
     setSymbol(item.symbol);
@@ -131,23 +172,28 @@ export default function AssetModal({
     event.preventDefault();
     setError('');
 
-    const effectiveQuantityRaw = !editingAsset && quantity.trim() === '' ? defaultQuantity : quantity;
-    const effectiveBuyPriceRaw = !editingAsset && avgBuyPrice.trim() === '' ? defaultBuyPrice : avgBuyPrice;
-    const parsedQuantity = Number(effectiveQuantityRaw);
-    const parsedBuyPrice = Number(effectiveBuyPriceRaw);
+    const effectiveQuantityRaw = !editingAsset && quantity === '' ? defaultQuantity : quantity;
+    const effectiveBuyPriceRaw = !editingAsset && avgBuyPrice === '' ? defaultBuyPrice : avgBuyPrice;
 
     if (!symbol.trim()) {
       setError('Symbol is required');
       return;
     }
-    if (!Number.isFinite(parsedQuantity) || parsedQuantity <= 0) {
-      setError('Quantity must be greater than 0');
+
+    const qtyValidationError = getSubmitNumericError(effectiveQuantityRaw, 'Quantity');
+    if (qtyValidationError) {
+      setError(qtyValidationError);
       return;
     }
-    if (!Number.isFinite(parsedBuyPrice) || parsedBuyPrice <= 0) {
-      setError('Average buy price must be greater than 0');
+
+    const priceValidationError = getSubmitNumericError(effectiveBuyPriceRaw, 'Average buy price');
+    if (priceValidationError) {
+      setError(priceValidationError);
       return;
     }
+
+    const parsedQuantity = Number(effectiveQuantityRaw);
+    const parsedBuyPrice = Number(effectiveBuyPriceRaw);
 
     setSubmitting(true);
     try {
@@ -166,7 +212,7 @@ export default function AssetModal({
     }
   }
 
-  const parsedBuyPreview = Number(avgBuyPrice);
+  const parsedBuyPreview = STRICT_DOT_DECIMAL_PATTERN.test(avgBuyPrice) ? Number(avgBuyPrice) : 0;
   const showBasePreview =
     baseCurrency !== 'USD' && Number.isFinite(parsedBuyPreview) && parsedBuyPreview > 0;
 
@@ -266,16 +312,20 @@ export default function AssetModal({
                   </label>
                   <input
                     id="asset-quantity"
-                    type="number"
-                    step={quantityStep}
-                    min={quantityStep}
-                    className="form-control"
+                    type="text"
+                    inputMode="decimal"
+                    className={`form-control ${quantityFieldError ? 'is-invalid' : ''}`}
                     placeholder={assetType === 'crypto' ? '1' : '100'}
                     value={quantity}
-                    onKeyDown={blockNonPositiveNumberKeys}
+                    onKeyDown={(e) =>
+                      handleArrowStep(e, quantityStep, Number(quantityStep), defaultQuantity, setQuantity)
+                    }
                     onChange={(e) => setQuantity(e.target.value)}
                     required
                   />
+                  {quantityFieldError && (
+                    <div className="invalid-feedback d-block">{quantityFieldError}</div>
+                  )}
                   <div className="d-flex gap-1 flex-wrap mt-2">
                     {QUANTITY_DELTAS.map((delta) => (
                       <button
@@ -300,16 +350,20 @@ export default function AssetModal({
                   </label>
                   <input
                     id="asset-buy-price"
-                    type="number"
-                    step={priceStep}
-                    min={priceStep}
-                    className="form-control"
+                    type="text"
+                    inputMode="decimal"
+                    className={`form-control ${buyPriceFieldError ? 'is-invalid' : ''}`}
                     placeholder={defaultBuyPrice}
                     value={avgBuyPrice}
-                    onKeyDown={blockNonPositiveNumberKeys}
+                    onKeyDown={(e) =>
+                      handleArrowStep(e, priceStep, Number(priceStep), defaultBuyPrice, setAvgBuyPrice)
+                    }
                     onChange={(e) => setAvgBuyPrice(e.target.value)}
                     required
                   />
+                  {buyPriceFieldError && (
+                    <div className="invalid-feedback d-block">{buyPriceFieldError}</div>
+                  )}
                   <div className="d-flex gap-1 flex-wrap mt-2">
                     {priceDeltas.map((delta) => (
                       <button
