@@ -7,9 +7,11 @@ async function startServer() {
   try {
     await initDummyHash();
     await initDb();
-    app.listen(config.port, () => {
+    const server = app.listen(config.port, () => {
       console.log(`FinTrack server listening on http://localhost:${config.port}`);
     });
+    server.keepAliveTimeout = 65000;
+    server.headersTimeout = 66000;
   } catch (err) {
     console.error(`Failed to start server: ${err.message}`);
     process.exit(1);
